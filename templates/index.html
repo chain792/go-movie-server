@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>動画プレイヤー</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #111;
+      color: #eee;
+      font-family: sans-serif;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      margin-bottom: 16px;
+      color: #fff;
+    }
+
+    video {
+      width: 100%;
+      max-width: 800px;
+      display: block;
+      background: #000;
+      margin-bottom: 16px;
+    }
+
+    #now-playing {
+      font-size: 0.85rem;
+      color: #aaa;
+      margin-bottom: 16px;
+      min-height: 1em;
+    }
+
+    ul {
+      list-style: none;
+      max-width: 800px;
+    }
+
+    li {
+      border-bottom: 1px solid #333;
+    }
+
+    li a {
+      display: block;
+      padding: 12px 8px;
+      color: #4af;
+      text-decoration: none;
+      font-size: 0.9rem;
+      word-break: break-all;
+    }
+
+    li a:hover {
+      background: #222;
+    }
+
+    li a.active {
+      color: #fff;
+      background: #1a3a5a;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>動画一覧</h1>
+  <video id="player" controls playsinline></video>
+  <div id="now-playing"></div>
+  <ul id="list"></ul>
+
+  <script>
+    const player = document.getElementById('player');
+    const listEl = document.getElementById('list');
+    const nowPlaying = document.getElementById('now-playing');
+
+    fetch('/').then(r => r.json()).then(videos => {
+      if (!videos || videos.length === 0) {
+        listEl.innerHTML = '<li style="padding:12px;color:#888">動画ファイルが見つかりません</li>';
+        return;
+      }
+      videos.forEach(video => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = '#';
+        a.textContent = video.path;
+        a.onclick = (e) => {
+          e.preventDefault();
+          document.querySelectorAll('li a').forEach(x => x.classList.remove('active'));
+          a.classList.add('active');
+          player.src = video.url;
+          player.play();
+          nowPlaying.textContent = '再生中: ' + video.path;
+        };
+        li.appendChild(a);
+        listEl.appendChild(li);
+      });
+    });
+  </script>
+</body>
+
+</html>
