@@ -80,6 +80,26 @@
     const listEl = document.getElementById('list');
     const nowPlaying = document.getElementById('now-playing');
 
+    // 再生位置をlocalStorageに保存する（約5秒おきに間引く）
+    let saveTimer = null;
+    player.addEventListener('timeupdate', () => {
+      if (saveTimer) return;
+      saveTimer = setTimeout(() => {
+        if (player.src && player.currentTime > 0) {
+          localStorage.setItem('pos:' + player.src, player.currentTime);
+        }
+        saveTimer = null;
+      }, 5000);
+    });
+
+    // 動画読み込み完了時に保存済みの位置から再生を再開する
+    player.addEventListener('loadedmetadata', () => {
+      const savedTime = localStorage.getItem('pos:' + player.src);
+      if (savedTime) {
+        player.currentTime = parseFloat(savedTime);
+      }
+    });
+
     fetch('/').then(r => r.json()).then(videos => {
       if (!videos || videos.length === 0) {
         listEl.innerHTML = '<li style="padding:12px;color:#888">動画ファイルが見つかりません</li>';
