@@ -13,12 +13,14 @@ import (
 func main() {
 	port := flag.String("port", "8080", "サーバーのポート番号")
 	dir := flag.String("dir", ".", "動画ファイルのあるディレクトリ")
+	cache := flag.String("cache", ".thumbnails", "サムネイルキャッシュディレクトリ")
 	password := flag.String("password", "", "アクセスパスワード（未指定なら認証なし）")
 	flag.Parse()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handler.ListHandler(*dir))
 	mux.HandleFunc("/stream/", handler.StreamHandler(*dir))
+	mux.HandleFunc("/thumb/", handler.ThumbHandler(*dir, *cache))
 	mux.HandleFunc("/ui", uiHandler)
 
 	addr := ":" + *port

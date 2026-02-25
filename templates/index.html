@@ -62,31 +62,71 @@
       font-weight: bold;
     }
 
-    ul {
-      list-style: none;
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
       max-width: 800px;
     }
 
-    li {
-      border-bottom: 1px solid #333;
+    .card {
+      background: #222;
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
     }
 
-    li a {
+    .card:hover,
+    .card.active {
+      outline: 2px solid #4af;
+    }
+
+    .card img {
+      width: 100%;
+      aspect-ratio: 16/9;
+      object-fit: cover;
       display: block;
-      padding: 12px 8px;
-      color: #4af;
-      text-decoration: none;
-      font-size: 0.9rem;
+      background: #000;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      padding: 6px 8px;
+      color: #ccc;
       word-break: break-all;
     }
 
-    li a:hover {
-      background: #222;
+    #breadcrumb {
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+      color: #888;
+      max-width: 800px;
     }
 
-    li a.active {
-      color: #fff;
-      background: #1a3a5a;
+    #breadcrumb span {
+      cursor: pointer;
+      color: #4af;
+    }
+
+    #breadcrumb span:last-child {
+      color: #eee;
+      cursor: default;
+    }
+
+    .folder-card {
+      background: #1a2a3a;
+      border-radius: 6px;
+      padding: 16px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #4af;
+    }
+
+    .folder-card:hover {
+      background: #243547;
     }
   </style>
 </head>
@@ -95,17 +135,18 @@
   <h1>動画一覧</h1>
   <video id="player" controls playsinline></video>
   <div id="now-playing"></div>
+  <div id="breadcrumb"></div>
   <div id="speed-controls">
     <button data-rate="0.5">0.5x</button>
     <button data-rate="1" class="active">1x</button>
     <button data-rate="1.5">1.5x</button>
     <button data-rate="2">2x</button>
   </div>
-  <ul id="list"></ul>
+  <div id="grid"></div>
 
   <script>
     const player = document.getElementById('player');
-    const listEl = document.getElementById('list');
+    const gridEl = document.getElementById('grid');
     const nowPlaying = document.getElementById('now-playing');
 
     // 再生位置をlocalStorageに保存する（約5秒おきに間引く）
@@ -170,28 +211,86 @@
       }
     });
 
-    fetch('/').then(r => r.json()).then(videos => {
-      if (!videos || videos.length === 0) {
-        listEl.innerHTML = '<li style="padding:12px;color:#888">動画ファイルが見つかりません</li>';
-        return;
+    // ディレクトリを読み込んでグリッドとパンくずを更新する
+    function loadDir(path, pushHistory = true) {
+      if (pushHistory) {
+        history.pushState({ path }, '', '/ui?path=' + encodeURIComponent(path));
       }
-      videos.forEach(video => {
-        const li = document.createElement('li');
-        const a = document.createElement('a');
-        a.href = '#';
-        a.textContent = video.path;
-        a.onclick = (e) => {
-          e.preventDefault();
-          document.querySelectorAll('li a').forEach(x => x.classList.remove('active'));
-          a.classList.add('active');
-          player.src = video.url;
-          player.play();
-          nowPlaying.textContent = '再生中: ' + video.path;
-        };
-        li.appendChild(a);
-        listEl.appendChild(li);
+      fetch('/?path=' + encodeURIComponent(path))
+        .then(r => r.json())
+        .then(entries => {
+          gridEl.innerHTML = '';
+          if (!entries || entries.length === 0) {
+            gridEl.innerHTML = '<p style="color:#888">ファイルが見つかりません</p>';
+          }
+          entries.forEach(entry => {
+            if (entry.type === 'dir') {
+              const div = document.createElement('div');
+              div.className = 'folder-card';
+              div.textContent = '📁 ' + entry.name;
+              div.onclick = () => loadDir(entry.path);
+              gridEl.appendChild(div);
+            } else {
+              const card = document.createElement('div');
+              card.className = 'card';
+              const img = document.createElement('img');
+              img.src = entry.thumb_url;
+              img.alt = entry.name;
+              img.loading = 'lazy';
+              const title = document.createElement('div');
+              title.className = 'card-title';
+              title.textContent = entry.name;
+              card.appendChild(img);
+              card.appendChild(title);
+              card.onclick = () => {
+                document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                player.src = entry.url;
+                player.play();
+                nowPlaying.textContent = '再生中: ' + entry.path;
+                player.scrollIntoView({ behavior: 'smooth' });
+              };
+              gridEl.appendChild(card);
+            }
+          });
+          renderBreadcrumb(path);
+        });
+    }
+
+    // パンくずリストを描画する
+    function renderBreadcrumb(path) {
+      const breadcrumbEl = document.getElementById('breadcrumb');
+      breadcrumbEl.innerHTML = '';
+      const parts = path.split('/').filter(p => p !== '');
+      const pathSegments = [];
+      let currentPath = '';
+      parts.forEach(part => {
+        currentPath = currentPath ? currentPath + '/' + part : part;
+        pathSegments.push({ name: part, path: currentPath });
       });
+      const allSegments = [{ name: 'ルート', path: '' }, ...pathSegments];
+      allSegments.forEach((segment, index) => {
+        const span = document.createElement('span');
+        span.textContent = segment.name;
+        if (index < allSegments.length - 1) {
+          span.onclick = () => loadDir(segment.path);
+        }
+        breadcrumbEl.appendChild(span);
+        if (index < allSegments.length - 1) {
+          breadcrumbEl.appendChild(document.createTextNode(' / '));
+        }
+      });
+    }
+
+    // ブラウザの戻る/進むボタンでディレクトリを復元する
+    window.addEventListener('popstate', (e) => {
+      const path = e.state?.path ?? '';
+      loadDir(path, false);
     });
+
+    // 初期表示: URLにpathパラメータがあればそのディレクトリを開く
+    const initPath = new URLSearchParams(location.search).get('path') ?? '';
+    loadDir(initPath, false);
   </script>
 </body>
 
