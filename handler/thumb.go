@@ -5,7 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings" // TrimPrefix用
+	"strings"
 )
 
 // ThumbHandler はサムネイル画像を返す（なければffmpegで生成する）
@@ -20,13 +20,10 @@ func ThumbHandler(dir, cacheDir string) http.HandlerFunc {
 			return
 		}
 
-		relPath = filepath.Clean("/" + relPath)[1:]
-		videoPath := filepath.Join(dir, relPath)
-		// 動画と同じ階層構造でキャッシュする（例: cacheDir/ドラマ/movie.mp4.jpg）
-		thumbPath := filepath.Join(cacheDir, relPath+".jpg")
+		videoPath, clean := safePath(dir, relPath)
+		thumbPath := filepath.Join(cacheDir, clean+".jpg")
 		os.MkdirAll(filepath.Dir(thumbPath), 0755)
 
-		// キャッシュがなければ生成
 		if _, err := os.Stat(thumbPath); os.IsNotExist(err) {
 			if err := generateThumb(videoPath, thumbPath); err != nil {
 				http.Error(w, "サムネイル生成失敗: "+err.Error(), http.StatusInternalServerError)
@@ -39,7 +36,6 @@ func ThumbHandler(dir, cacheDir string) http.HandlerFunc {
 	}
 }
 
-// TODO(human): generateThumb を実装する（ffmpegで5秒地点から1フレーム切り出す）
 func generateThumb(videoPath, thumbPath string) error {
 	cmd := exec.Command("ffmpeg", "-ss", "5", "-i", videoPath, "-vframes", "1", thumbPath)
 	return cmd.Run()

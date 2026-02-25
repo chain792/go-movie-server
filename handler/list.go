@@ -17,15 +17,16 @@ var videoExts = map[string]bool{
 	".avi":  true,
 }
 
+// Entry は動画一覧APIのレスポンスエントリ
 type Entry struct {
 	Name     string `json:"name"`
-	Path     string `json:"path"` // ルートからの相対パス
+	Path     string `json:"path"`
 	Type     string `json:"type"` // "video" or "dir"
 	URL      string `json:"url,omitempty"`
 	ThumbURL string `json:"thumb_url,omitempty"`
 }
 
-// ListHandler は指定パス直下のフォルダと動画だけ返す
+// ListHandler は指定パス直下のフォルダと動画を返す
 func ListHandler(dir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
@@ -33,8 +34,7 @@ func ListHandler(dir string) http.HandlerFunc {
 			return
 		}
 
-		// ?path=サブディレクトリ
-		relPath := filepath.Clean("/" + r.URL.Query().Get("path"))[1:]
+		_, relPath := safePath(dir, r.URL.Query().Get("path"))
 		targetDir := filepath.Join(dir, relPath)
 
 		entries, err := os.ReadDir(targetDir)
@@ -45,18 +45,17 @@ func ListHandler(dir string) http.HandlerFunc {
 
 		var result []Entry
 		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
 			entryRel := filepath.Join(relPath, e.Name())
 			if e.IsDir() {
-				// .thumbnails などの隠しディレクトリは除外
-				if strings.HasPrefix(e.Name(), ".") {
-					continue
-				}
 				result = append(result, Entry{
 					Name: e.Name(),
 					Path: entryRel,
 					Type: "dir",
 				})
-			} else if videoExts[strings.ToLower(filepath.Ext(e.Name()))] {
+			} else if isVideoExt(e.Name()) {
 				result = append(result, Entry{
 					Name:     e.Name(),
 					Path:     entryRel,

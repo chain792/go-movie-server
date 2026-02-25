@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"html/template"
+	"log"
 	"net/http"
 	"sync"
 )
@@ -11,7 +12,16 @@ import (
 var (
 	sessionMu     sync.Mutex
 	validSessions = map[string]bool{}
+	loginTmpl     *template.Template
 )
+
+func init() {
+	var err error
+	loginTmpl, err = template.ParseFiles("templates/login.html")
+	if err != nil {
+		log.Printf("login.html テンプレート読み込みスキップ: %v", err)
+	}
+}
 
 func newToken() string {
 	b := make([]byte, 16)
@@ -22,17 +32,14 @@ func newToken() string {
 // AuthMiddleware はパスワードが設定されている場合のみ認証を要求する
 func AuthMiddleware(password string, next http.Handler) http.Handler {
 	if password == "" {
-		return next // パスワード未設定なら素通し
+		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// ログインページと認証処理は認証不要
 		if r.URL.Path == "/login" {
 			loginHandler(password, w, r)
 			return
 		}
 
-		// Cookieからセッショントークンを取り出し、validSessionsに存在するか確認する
-		// 存在しなければ /login にリダイレクトする
 		cookie, err := r.Cookie("session")
 		if err != nil {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -61,7 +68,6 @@ func loginHandler(password string, w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/ui", http.StatusSeeOther)
 			return
 		}
-		// パスワード不一致
 		loginPage(w, true)
 		return
 	}
@@ -69,11 +75,10 @@ func loginHandler(password string, w http.ResponseWriter, r *http.Request) {
 }
 
 func loginPage(w http.ResponseWriter, failed bool) {
-	tmpl, err := template.ParseFiles("templates/login.html")
-	if err != nil {
-		http.Error(w, "テンプレート読み込み失敗: "+err.Error(), http.StatusInternalServerError)
+	if loginTmpl == nil {
+		http.Error(w, "テンプレート未読み込み", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	tmpl.Execute(w, struct{ Failed bool }{Failed: failed})
+	loginTmpl.Execute(w, struct{ Failed bool }{Failed: failed})
 }

@@ -19,19 +19,13 @@ var mimeTypes = map[string]string{
 // StreamHandler は動画ファイルをRange Request対応でストリーミングする
 func StreamHandler(dir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// /stream/subdir/movie.mp4 -> subdir/movie.mp4
 		relPath := strings.TrimPrefix(r.URL.Path, "/stream/")
 		if relPath == "" {
 			http.Error(w, "ファイル名が指定されていません", http.StatusBadRequest)
 			return
 		}
 
-		// パストラバーサル攻撃を防ぐ
-		fullPath := filepath.Join(dir, filepath.Clean("/"+relPath))
-		if !strings.HasPrefix(fullPath, filepath.Clean(dir)) {
-			http.Error(w, "不正なパスです", http.StatusForbidden)
-			return
-		}
+		fullPath, _ := safePath(dir, relPath)
 
 		f, err := os.Open(fullPath)
 		if err != nil {
@@ -46,13 +40,11 @@ func StreamHandler(dir string) http.HandlerFunc {
 			return
 		}
 
-		// Content-Typeを拡張子から判定してヘッダーにセットする
 		ext := strings.ToLower(filepath.Ext(stat.Name()))
 		if mime, ok := mimeTypes[ext]; ok {
 			w.Header().Set("Content-Type", mime)
 		}
 
-		// Range Requestを自動処理（シーク対応の核心）
 		http.ServeContent(w, r, stat.Name(), stat.ModTime(), f)
 	}
 }

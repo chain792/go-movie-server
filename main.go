@@ -21,34 +21,18 @@ func main() {
 	mux.HandleFunc("/", handler.ListHandler(*dir))
 	mux.HandleFunc("/stream/", handler.StreamHandler(*dir))
 	mux.HandleFunc("/thumb/", handler.ThumbHandler(*dir, *cache))
-	mux.HandleFunc("/ui", uiHandler)
+	mux.HandleFunc("/ui", handler.UIHandler)
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
-	addr := ":" + *port
-	printLocalIPs(*port)
-	fmt.Println("=== ブラウザで開く ===")
-	fmt.Printf("  http://localhost%s/ui\n\n", addr)
-	log.Fatal(http.ListenAndServe(addr, logMiddleware(handler.AuthMiddleware(*password, mux))))
+	h := handler.LogMiddleware(handler.AuthMiddleware(*password, mux))
+
+	printStartupInfo(*port)
+	log.Fatal(http.ListenAndServe(":"+*port, h))
 }
 
-func logMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-
-		log.Printf("method=%s, path=%s, remote=%s, range=%s",
-			r.Method, r.URL.Path, r.RemoteAddr, r.Header.Get("Range"))
-		next.ServeHTTP(w, r)
-	})
-}
-
-func uiHandler(w http.ResponseWriter, r *http.Request) {
-	http.ServeFile(w, r, "templates/index.html")
-}
-
-func printLocalIPs(port string) {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return
-	}
+func printStartupInfo(port string) {
 	fmt.Println("=== スマホからアクセス ===")
+	ifaces, _ := net.Interfaces()
 	for _, iface := range ifaces {
 		addrs, _ := iface.Addrs()
 		for _, addr := range addrs {
@@ -59,4 +43,7 @@ func printLocalIPs(port string) {
 			}
 		}
 	}
+	fmt.Println("=== ブラウザで開く ===")
+	fmt.Printf("  http://localhost:%s/ui\n", port)
+	fmt.Println("=========================")
 }
