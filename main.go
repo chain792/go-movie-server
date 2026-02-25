@@ -15,6 +15,7 @@ func main() {
 	dir := flag.String("dir", ".", "動画ファイルのあるディレクトリ")
 	cache := flag.String("cache", ".thumbnails", "サムネイルキャッシュディレクトリ")
 	password := flag.String("password", "", "アクセスパスワード（未指定なら認証なし）")
+	verbose := flag.Bool("verbose", false, "リクエストログを出力する")
 	flag.Parse()
 
 	mux := http.NewServeMux()
@@ -24,7 +25,10 @@ func main() {
 	mux.HandleFunc("/ui", handler.UIHandler)
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
-	h := handler.LogMiddleware(handler.AuthMiddleware(*password, mux))
+	var h http.Handler = handler.AuthMiddleware(*password, mux)
+	if *verbose {
+		h = handler.LogMiddleware(h)
+	}
 
 	printStartupInfo(*port)
 	log.Fatal(http.ListenAndServe(":"+*port, h))

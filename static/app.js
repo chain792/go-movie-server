@@ -91,12 +91,23 @@ function loadDir(path, pushHistory = true) {
     });
 }
 
-// 生成するHTML:
-//   <div class="folder-card">📁 {name}</div>
 function createFolderCard(entry) {
   const div = document.createElement('div');
   div.className = 'folder-card';
-  div.textContent = '\uD83D\uDCC1 ' + entry.name;
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "folder-icon");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z");
+  svg.appendChild(path);
+
+  const title = document.createElement('div');
+  title.className = 'card-title';
+  title.textContent = entry.name;
+
+  div.appendChild(svg);
+  div.appendChild(title);
   div.onclick = () => loadDir(entry.path);
   return div;
 }
@@ -123,7 +134,7 @@ function createVideoCard(entry) {
     card.classList.add('active');
     player.src = entry.url;
     player.play();
-    nowPlaying.textContent = '再生中: ' + entry.path;
+    nowPlaying.textContent = entry.path;
     player.scrollIntoView({ behavior: 'smooth' });
   };
   return card;
@@ -132,12 +143,12 @@ function createVideoCard(entry) {
 // ── パンくずリスト ───────────────────────────────
 
 // 生成するHTML:
-//   <span onclick="loadDir(...)">ルート</span> / <span>現在のフォルダ</span>
+//   <span class="clickable" onclick="loadDir(...)">🏠 ホーム</span> <span class="separator">›</span> <span class="current">現在のフォルダ</span>
 function renderBreadcrumb(path) {
   breadcrumbEl.innerHTML = '';
   const parts = path.split('/').filter(p => p !== '');
   let currentPath = '';
-  const segments = [{ name: 'ルート', path: '' }];
+  const segments = [{ name: 'トップ', path: '' }];
   parts.forEach(part => {
     currentPath = currentPath ? currentPath + '/' + part : part;
     segments.push({ name: part, path: currentPath });
@@ -146,11 +157,18 @@ function renderBreadcrumb(path) {
     const span = document.createElement('span');
     span.textContent = seg.name;
     if (i < segments.length - 1) {
+      span.className = 'clickable';
       span.onclick = () => loadDir(seg.path);
+    } else {
+      span.className = 'current';
     }
     breadcrumbEl.appendChild(span);
+
     if (i < segments.length - 1) {
-      breadcrumbEl.appendChild(document.createTextNode(' / '));
+      const sep = document.createElement('span');
+      sep.className = 'separator';
+      sep.textContent = '›';
+      breadcrumbEl.appendChild(sep);
     }
   });
 }
