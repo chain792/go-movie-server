@@ -36,8 +36,30 @@
     #now-playing {
       font-size: 0.85rem;
       color: #aaa;
-      margin-bottom: 16px;
+      margin-bottom: 8px;
       min-height: 1em;
+    }
+
+    #speed-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    #speed-controls button {
+      padding: 6px 12px;
+      background: #333;
+      color: #eee;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    #speed-controls button.active {
+      background: #4af;
+      color: #000;
+      font-weight: bold;
     }
 
     ul {
@@ -73,6 +95,12 @@
   <h1>動画一覧</h1>
   <video id="player" controls playsinline></video>
   <div id="now-playing"></div>
+  <div id="speed-controls">
+    <button data-rate="0.5">0.5x</button>
+    <button data-rate="1" class="active">1x</button>
+    <button data-rate="1.5">1.5x</button>
+    <button data-rate="2">2x</button>
+  </div>
   <ul id="list"></ul>
 
   <script>
@@ -97,6 +125,48 @@
       const savedTime = localStorage.getItem('pos:' + player.src);
       if (savedTime) {
         player.currentTime = parseFloat(savedTime);
+      }
+    });
+
+    // 速度ボタンのクリック処理
+    const speedButtons = document.querySelectorAll('#speed-controls button');
+    speedButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        const rate = parseFloat(button.dataset.rate);
+        player.playbackRate = rate;
+        speedButtons.forEach(btn => btn.classList.remove('active'));
+        button.classList.add('active');
+      });
+    });
+
+    // キーボード操作: スペース=一時停止、左右矢印=10秒スキップ
+    document.addEventListener('keydown', (e) => {
+      if (!player.src) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        player.paused ? player.play() : player.pause();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        player.currentTime = Math.min(player.currentTime + 10, player.duration);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        player.currentTime = Math.max(player.currentTime - 10, 0);
+      }
+    });
+
+    // スワイプ操作: 左右スワイプで10秒スキップ
+    let touchStartX = 0;
+    let touchEndX = 0;
+    player.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    });
+    player.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const diff = touchEndX - touchStartX;
+      if (diff > 50) { // 右にスワイプで10秒進める
+        player.currentTime = Math.min(player.currentTime + 10, player.duration);
+      } else if (diff < -50) { // 左にスワイプで10秒戻す
+        player.currentTime = Math.max(player.currentTime - 10, 0);
       }
     });
 

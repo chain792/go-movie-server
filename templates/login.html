@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ログイン</title>
+  <style>
+    body {
+      background: #111;
+      color: #eee;
+      font-family: sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 280px;
+    }
+    input {
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 4px;
+      border: none;
+      background: #222;
+      color: #eee;
+    }
+    button {
+      padding: 10px;
+      font-size: 1rem;
+      background: #4af;
+      color: #000;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .error { color: #f66; }
+  </style>
+</head>
+<body>
+  <form method="POST" action="/login">
+    <h2>パスワード</h2>
+    {{if .Failed}}<p class="error">パスワードが違います</p>{{end}}
+    <input type="password" name="password" autofocus placeholder="パスワードを入力">
+    <button type="submit">ログイン</button>
+  </form>
+</body>
+</html>

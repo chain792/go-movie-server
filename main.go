@@ -13,6 +13,7 @@ import (
 func main() {
 	port := flag.String("port", "8080", "サーバーのポート番号")
 	dir := flag.String("dir", ".", "動画ファイルのあるディレクトリ")
+	password := flag.String("password", "", "アクセスパスワード（未指定なら認証なし）")
 	flag.Parse()
 
 	mux := http.NewServeMux()
@@ -24,7 +25,7 @@ func main() {
 	printLocalIPs(*port)
 	fmt.Println("=== ブラウザで開く ===")
 	fmt.Printf("  http://localhost%s/ui\n\n", addr)
-	log.Fatal(http.ListenAndServe(addr, logMiddleware(mux)))
+	log.Fatal(http.ListenAndServe(addr, logMiddleware(handler.AuthMiddleware(*password, mux))))
 }
 
 func logMiddleware(next http.Handler) http.Handler {
